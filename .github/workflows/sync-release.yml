@@ -18,16 +18,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android analyzer
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK analysis and signing tools
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;36.0.0"
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          : "${ANDROID_HOME:?ANDROID_HOME is not set}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "build-tools;36.0.0"
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer -print | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          echo "APKANALYZER=$APKANALYZER" >> "$GITHUB_ENV"
 
       - name: Verify release APK and update manifest
         env:
@@ -53,7 +55,7 @@ jobs:
           APK="dist/${assets[0]}"
           test -s "$APK"
 
-          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          : "${APKANALYZER:?APKANALYZER was not initialized}"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
           "$APKSIGNER" verify --verbose "$APK"
